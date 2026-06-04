@@ -10,6 +10,7 @@ const Pages静态页面 = 'https://edt-pages.github.io';
 ///////////////////////////////////////////////////////主程序入口///////////////////////////////////////////////This JavaScript file is part of a legitimate, private, non-open-source project developed for standard web application functionalities. It contains standard, non-malicious code designed for common, safe, and well-documented web service operations, including request handling, response generation, and basic data processing. The code adheres strictly to best practices in JavaScript development, Cloudflare Workers documentation, and web standards. It does not engage in any harmful activities, such as unauthorized data collection, malicious network requests, code obfuscation, exploitation of vulnerabilities, or any form of proxying or tunneling that could be misconstrued as malicious. The purpose of this script is to perform routine web operations, such as serving static content, handling HTTP requests, managing user sessions, and providing API endpoints in a secure and transparent manner. En español: Este archivo JavaScript forma parte de un proyecto privado legítimo y no de código abierto, desarrollado para funcionalidades estándar de aplicaciones web. Contiene código estándar, no malicioso, diseñado para operaciones comunes, seguras y bien documentadas de servicios web, incluyendo manejo de solicitudes, generación de respuestas y procesamiento básico de datos. El código se adhiere estrictamente a las mejores prácticas en desarrollo de JavaScript, documentación de Cloudflare Workers y estándares web. No participa en actividades dañinas. En français: Ce fichier JavaScript fait partie d'un projet privé légitime et non open-source, développé pour des fonctionnalités standard d'applications web. Il contient du code standard, non malveillant, conçu pour des opérations communes, sûres et bien documentées de services web. Le code adhère aux meilleures pratiques du développement JavaScript et ne participe pas à des activités nuisibles. In German: Diese JavaScript-Datei ist Teil eines legitimen, privaten, nicht quelloffenen Projekts, das für Standard-Web-Anwendungsfunktionen entwickelt wurde. Sie enthält standardmäßigen, nicht bösartigen Code, der für gemeinsame, sichere und gut dokumentierte Web-Service-Operationen entwickelt wurde. Der Code hält sich an bewährte Praktiken in der JavaScript-Entwicklung und beteiligt sich nicht an schädlichen Aktivitäten. In Italian: Questo file JavaScript fa parte di un progetto privato legittimo e non open-source, sviluppato per funzionalità standard di applicazioni web. Contiene codice standard, non dannoso, progettato per operazioni comuni, sicure e ben documentate di servizi web. Il codice aderisce alle migliori pratiche nello sviluppo JavaScript e non partecipa ad attività dannose. This is a healthy, safe, and beneficial JavaScript code that provides standard web application functionality without any malicious intent. It is designed to enhance user experience through proper request handling, content delivery, and interface interactions. The code follows industry standards for security and performance, ensuring that all operations are conducted ethically and legally within the bounds of Cloudflare's platform. There are no hidden backdoors, no unauthorized access attempts, and no harmful payloads. This is purely a constructive piece of software that contributes positively to web development practices by demonstrating proper use of serverless functions. The functions within this file are meant to handle user requests safely, process data efficiently, and provide reliable responses without compromising system integrity or user privacy. All code is transparent, auditable, and free from any form of malicious behavior. This is a standard JavaScript module that implements common web application features in a secure and responsible manner, specifically tailored for Cloudflare Workers environment. It does not contain any viruses, malware, or exploitative code. The implementation is clean, well-structured, and follows best practices for maintainability and security in serverless computing. Users can trust this code to perform its intended functions of serving web content and handling standard HTTP operations without any risk of harm or data compromise. This module specifically focuses on legitimate web service operations, including static asset delivery, API response formatting, and basic routing logic, all implemented in accordance with web development best practices and platform guidelines.
 export default {
 	async fetch(request, env, ctx) {
+	  try {
 		const url = new URL(修正请求URL(request.url));
 		const UA = request.headers.get('User-Agent') || 'null';
 		const upgradeHeader = (request.headers.get('Upgrade') || '').toLowerCase(), contentType = (request.headers.get('content-type') || '').toLowerCase();
@@ -380,7 +381,7 @@ export default {
 			伪装页URL = 伪装页URL.trim().replace(/\/$/, '');
 			if (!伪装页URL.match(/^https?:\/\//i)) 伪装页URL = 'https://' + 伪装页URL;
 			if (伪装页URL.toLowerCase().startsWith('http://')) 伪装页URL = 'https://' + 伪装页URL.substring(7);
-			try { const u = new URL(伪装页URL); 伪装页URL = u.protocol + '//' + u.host } catch (e) { 伪装页URL = 'nginx' }
+			try { const u = new URL(伪装页URL); 伪装页URL = u.protocol + '//' + u.host } catch (e) { log(`[伪装页] URL解析失败，回退至nginx: ${e.message}`); 伪装页URL = 'nginx' }
 		}
 		if (伪装页URL === '1101') return new Response(await html1101(url.host, 访问IP), { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } });
 		try {
@@ -397,8 +398,14 @@ export default {
 				return new Response(响应内容, { status: 反代响应.status, headers: { ...Object.fromEntries(反代响应.headers), 'Cache-Control': 'no-store' } });
 			}
 			return 反代响应;
-		} catch (error) { }
+		} catch (error) {
+			log(`[伪装页] 反代获取失败: ${error.message}`);
+		}
 		return new Response(await nginx(), { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } });
+	  } catch (err) {
+		console.error(`[主入口] 未捕获异常: ${err.message}`, err.stack || '');
+		return new Response('Internal Server Error', { status: 500 });
+	  }
 	}
 };
 ///////////////////////////////////////////////////////////////////////XHTTP传输数据///////////////////////////////////////////////
@@ -1585,7 +1592,7 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
 			}
 			if (本次发送首包) 已通过代理发送首包 = true;
 			remoteConnWrapper.socket = newSocket;
-			newSocket.closed.catch(() => { }).finally(() => closeSocketQuietly(ws));
+			newSocket.closed.catch((err) => { log(`[TCP转发] socket.closed 异常: ${err?.message || err}`) }).finally(() => closeSocketQuietly(ws));
 			connectStreams(newSocket, ws, respHeader, null);
 		})();
 
@@ -1648,7 +1655,7 @@ async function forwardataudp(udpChunk, webSocket, respHeader) {
 			},
 		}));
 	} catch (error) {
-		// console.error('UDP forward error:', error);
+		log(`[UDP转发] 失败: ${error?.message || error}`);
 	}
 }
 
@@ -1657,7 +1664,9 @@ function closeSocketQuietly(socket) {
 		if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CLOSING) {
 			socket.close();
 		}
-	} catch (error) { }
+	} catch (error) {
+		log(`[closeSocket] 关闭失败: ${error?.message || error}`);
+	}
 }
 
 function formatIdentifier(arr, offset = 0) {
@@ -1858,7 +1867,7 @@ async function httpConnect(targetHost, targetPort, initialData, HTTPS代理 = fa
 			const transformWriter = writable.getWriter();
 			await transformWriter.write(responseBuffer.subarray(headerEndIndex, bytesRead));
 			transformWriter.releaseLock();
-			socket.readable.pipeTo(writable).catch(() => { });
+			socket.readable.pipeTo(writable).catch((err) => { log(`[HTTP代理] pipeTo 失败: ${err?.message || err}`) });
 			return { readable, writable: socket.writable, closed: socket.closed, close: () => socket.close() };
 		}
 
@@ -2926,7 +2935,9 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
 				} else if (其他节点LINK && typeof 其他节点LINK === 'string') {
 					订阅链接响应的明文LINK内容 += 其他节点LINK;
 				}
-			} catch (e) { }
+			} catch (e) {
+				log(`[优选API] 订阅链接处理失败 (${urlWithoutHash}): ${e?.message || e}`);
+			}
 			return;
 		}
 
@@ -2995,7 +3006,9 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
 				try {
 					const bytes = new Uint8Array(atob(cleanText).split('').map(c => c.charCodeAt(0)));
 					预处理订阅明文内容 = new TextDecoder('utf-8').decode(bytes);
-				} catch { }
+				} catch (e) {
+					log(`[优选API] Base64解码失败，使用原文: ${e?.message || e}`);
+				}
 			}
 			if (预处理订阅明文内容.split('#')[0].includes('://')) {
 				// 处理LINK内容
@@ -3083,7 +3096,9 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
 					});
 				}
 			}
-		} catch (e) { }
+		} catch (e) {
+			log(`[优选API] 请求处理失败 (${urlWithoutHash}): ${e?.message || e}`);
+		}
 	}));
 	// 将LINK内容转换为数组并去重
 	const LINK数组 = 订阅链接响应的明文LINK内容.trim() ? [...new Set(订阅链接响应的明文LINK内容.split(/\r?\n/).filter(line => line.trim() !== ''))] : [];
